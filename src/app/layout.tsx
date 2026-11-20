@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "İş Haritası",
   description: "İstanbul'daki şirketleri tara, incelediklerini gizle, kariyer sayfalarını otomatik kontrol et.",
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
-  appleWebApp: { capable: true, title: "İş Haritası", statusBarStyle: "default" },
+  appleWebApp: { capable: false, title: "İş Haritası" },
   robots: { index: false, follow: false },
 };
 

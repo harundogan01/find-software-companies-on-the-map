@@ -7,7 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "İstanbul'daki şirketleri tara, incelediklerini gizle, kariyer sayfalarını otomatik kontrol et.",
     start_url: "/",
     scope: "/",
-    display: "standalone",
+    // Ayrı pencere yerine normal tarayıcı sekmesinde açılsın; siteler de aynı pencerede yeni sekmede açılır.
+    display: "browser",
     background_color: "#f6f7f9",
     theme_color: "#0f766e",
     lang: "tr",
