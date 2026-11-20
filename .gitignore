@@ -1,6 +1,9 @@
-.venv/
-__pycache__/
-*.pyc
-data/
+node_modules/
+.next/
+out/
+.data/
 .env
-.pytest_cache/
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+.netlify/

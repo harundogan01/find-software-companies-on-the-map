@@ -5,34 +5,49 @@
 
 ## Özellikler
 - **Bölge tarama:** Haritayı bir bölgeye getir, "Bu alanı tara" de (Google Places API).
-- **Otomatik gizleme:** Siteye ya da kariyer sayfasına tıkladığın şirket "İncelendi" olur,
+- **Otomatik gizleme:** Siteye ya da kariyer sayfasına tıkladığın şirket "İncelendi" olur ve
   "Yeni" listesinden çıkar. Aynı bölgeyi tekrar taradığında sadece yeni şirketler görünür.
-- **Durumlar:** Yeni · İncelendi · Başvurdum · Gizli (+ not ekleme, geri al).
-- **Kariyer kontrolü:** 🟢 ilan var · 🟡 kariyer sayfası var · ⚪ bulunamadı (tahmini).
-- **Eşleştirme:** Aynı şirket web sitesi alan adı, Google kimliği veya isim + konumla tanınır.
-- **Başlangıç verisi:** Google Haritam ve Yandex haritamdaki 353 şirket "İncelendi" olarak gelir (`app/seed.json`).
-- **Ücret koruması:** Google'a yapılan her istek sayılır. Aylık ücretsiz kota 1.000;
-  uygulama **900'de** (ve günde 60'ta) durur. Fotoğraf vb. ücretli alanlar hiç istenmez.
+- **Durumlar:** Yeni · İncelendi · Başvurdum · Gizli, not ekleme ve geri alma.
+- **Kariyer kontrolü:** 🟢 ilan var · 🟡 kariyer sayfası var · ⚪ bulunamadı. Sonuçlar tahminidir.
+- **Eşleştirme:** Aynı şirket Google kimliği, web sitesi alan adı ya da isim + konumla tanınır.
+- **Başlangıç verisi:** Google ve Yandex haritalarındaki 353 şirket "İncelendi" olarak gelir
+  (`src/data/seed.json`).
+- **Ücret koruması:** Google'a giden her istek sayılır. Aylık ücretsiz kota 1.000; uygulama
+  **900'de** (ve günde 60'ta) durur. Fotoğraf gibi ayrıca ücretlendirilen alanlar istenmez.
 - **Telefon:** Tarayıcıda aç → "Ana ekrana ekle".
+
+## Teknolojiler
+Next.js (App Router) + React + TypeScript · Leaflet / react-leaflet · Neon PostgreSQL
+(yerelde PGlite) · cheerio · Vitest · Netlify
+
+## Klasörler
+```
+src/app/api/        Sunucu tarafı (Netlify'da fonksiyon olarak çalışır)
+src/components/     Arayüz: App, MapView, CompanyCard
+src/lib/            İş mantığı: veritabanı, Google araması, kariyer kontrolü, eşleştirme, istek sınırı
+src/data/seed.json  Başlangıçta "incelendi" olarak gelen şirketler
+tests/              Vitest testleri
+```
 
 ## Ortam değişkenleri
 | Değişken | Açıklama |
 |---|---|
-| `GOOGLE_PLACES_API_KEY` | Google Places API (New) anahtarı (zorunlu) |
-| `APP_PASSWORD` | Giriş şifresi. Sunucuda mutlaka ayarla, yoksa herkes kotanı kullanabilir |
-| `DATABASE_URL` | PostgreSQL adresi (ör. Neon). Boşsa yerel SQLite (`data/`) kullanılır |
-| `SECRET_KEY` | Oturum çerezi anahtarı (Render otomatik üretir) |
-| `MONTHLY_LIMIT` / `DAILY_LIMIT` | İstek sınırları (varsayılan 900 / 60) |
+| `GOOGLE_PLACES_API_KEY` | Google Places API (New) anahtarı |
+| `APP_PASSWORD` | Giriş şifresi. Sunucuda zorunlu, yoksa uygulama açılmaz |
+| `DATABASE_URL` | Neon PostgreSQL adresi. Boşsa yerelde `.data/` klasöründe PGlite kullanılır |
+| `SESSION_SECRET` | İsteğe bağlı. Boşsa şifreden türetilir |
+| `MONTHLY_LIMIT` / `DAILY_LIMIT` | İsteğe bağlı istek sınırları (varsayılan 900 / 60) |
 
 ## Yerelde çalıştırma
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
-GOOGLE_PLACES_API_KEY=... .venv/bin/uvicorn app.main:app --reload
+pnpm install
+cp .env.example .env.local   # GOOGLE_PLACES_API_KEY değerini doldur
+pnpm dev
 ```
-Tarayıcıda http://127.0.0.1:8000 aç. Testler: `.venv/bin/python -m pytest -q`
+http://localhost:3000 adresini aç. Testler: `pnpm test` · Tip kontrolü: `pnpm typecheck`
 
-## Yayınlama (Render, ücretsiz)
-`render.yaml` hazır. Render'da "New → Blueprint" ile bu depoyu seç, sorulan
-`GOOGLE_PLACES_API_KEY`, `APP_PASSWORD`, `DATABASE_URL` değerlerini gir.
-Render'ın ücretsiz planında disk kalıcı olmadığı için veriler `DATABASE_URL` ile
-ücretsiz bir PostgreSQL'de (ör. Neon) tutulur.
+## Netlify'a yükleme
+1. Netlify'da **Add new project → Import an existing project → GitHub** ile bu depoyu seç.
+   Derleme ayarları `netlify.toml` dosyasından otomatik gelir.
+2. **Environment variables** bölümüne `GOOGLE_PLACES_API_KEY`, `APP_PASSWORD`, `DATABASE_URL` ekle.
+3. Deploy et. Tablolar ve başlangıç verisi ilk açılışta otomatik oluşturulur.
