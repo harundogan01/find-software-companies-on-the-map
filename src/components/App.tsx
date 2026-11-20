@@ -70,6 +70,8 @@ export default function App() {
   const [pages, setPages] = useState(3);
   const [scanning, setScanning] = useState<string | null>(null);
   const [checking, setChecking] = useState<Set<number>>(new Set());
+  // Siteye tıklanan şirketler: filtre değişene ya da tarama yapılana kadar listede soluk kalır
+  const [visited, setVisited] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState<Toast | null>(null);
   const [initialView] = useState(readInitialView);
   const zoomRef = useRef(initialView.zoom);
@@ -171,6 +173,13 @@ export default function App() {
     async (c: Company, status: Status, undoable = true) => {
       const prev = c.status;
       setCompanies((list) => list.map((x) => (x.id === c.id ? { ...x, status } : x)));
+      // Soluk kartta bir durum seçildiyse artık listede tutma
+      setVisited((v) => {
+        if (!v.has(c.id)) return v;
+        const next = new Set(v);
+        next.delete(c.id);
+        return next;
+      });
       try {
         replaceCompany(await api<Company>(`/api/companies/${c.id}`, { method: "PATCH", body: { status } }));
         if (undoable && prev !== status) {
@@ -187,8 +196,8 @@ export default function App() {
   const onVisit = useCallback(
     (c: Company) => {
       if (c.status !== "new") return;
-      // Yeni sekme açılırken listenin hemen kaymaması için kısa bir gecikme
-      setTimeout(() => setCompanies((list) => list.map((x) => (x.id === c.id ? { ...x, status: "reviewed" } : x))), 300);
+      setVisited((v) => new Set(v).add(c.id));
+      setCompanies((list) => list.map((x) => (x.id === c.id ? { ...x, status: "reviewed" } : x)));
       api<Company>(`/api/companies/${c.id}/visit`, { method: "POST" })
         .then((updated) => {
           replaceCompany(updated);
@@ -239,6 +248,7 @@ export default function App() {
   const changeFilter = (key: FilterKey) => {
     setFilter(key);
     setFocusId(null);
+    setVisited(new Set());
     storageSet("filter", key);
   };
 
@@ -293,6 +303,7 @@ export default function App() {
         </>,
       );
       changeFilter("new");
+      setVisited(new Set());
       await load();
     } catch (err) {
       handleError(err);
@@ -310,7 +321,10 @@ export default function App() {
     return Object.fromEntries(FILTERS.map((f) => [f.key, inArea.filter(f.test).length])) as Record<FilterKey, number>;
   }, [companies, area]);
 
-  const markers = useMemo(() => companies.filter(filterDef.test), [companies, filterDef]);
+  const markers = useMemo(
+    () => companies.filter((c) => filterDef.test(c) || visited.has(c.id)),
+    [companies, filterDef, visited],
+  );
 
   const list = useMemo(
     () =>
@@ -465,6 +479,7 @@ export default function App() {
                     key={c.id}
                     company={c}
                     focused={focusId === c.id}
+                    visited={visited.has(c.id) && !filterDef.test(c)}
                     checking={checking.has(c.id)}
                     onAction={onAction}
                     onVisit={onVisit}

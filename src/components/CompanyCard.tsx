@@ -9,12 +9,14 @@ export type CardAction = Status | "check" | "note" | "locate";
 interface Props {
   company: Company;
   focused: boolean;
+  /** Siteye tıklanıp incelendi yapıldı; listede soluk gösterilir. */
+  visited?: boolean;
   checking: boolean;
   onAction: (action: CardAction, company: Company) => void;
   onVisit: (company: Company) => void;
 }
 
-function CompanyCard({ company: c, focused, checking, onAction, onVisit }: Props) {
+function CompanyCard({ company: c, focused, visited, checking, onAction, onVisit }: Props) {
   const site = safeUrl(c.website);
   const career = safeUrl(c.career_url);
   const maps =
@@ -30,7 +32,7 @@ function CompanyCard({ company: c, focused, checking, onAction, onVisit }: Props
   );
 
   return (
-    <article className={`card${focused ? " focus" : ""}`} id={`card-${c.id}`}>
+    <article className={`card${focused ? " focus" : ""}${visited ? " visited" : ""}`} id={`card-${c.id}`}>
       <h3 onClick={() => onAction("locate", c)}>
         <span className="dot" style={{ background: markerColor(c) }} />
         {c.name}
