@@ -1,15 +1,27 @@
-/** Google Places isteklerini sayar ve aylık ücretsiz kotayı aşmayı engeller. */
+/** Google ve HERE isteklerini sayar; aylık ücretsiz kotayı aşmayı engeller. */
 import { getDb } from "./db";
 import type { UsageStats } from "./types";
 
-// Google'ın ücretsiz kotası aylık 1.000 istek (Text Search Enterprise).
-// Güvenlik payı bırakarak 900'de duruyoruz.
-const MONTHLY_LIMIT = Number(process.env.MONTHLY_LIMIT || 900);
-const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60);
+export type Source = "google" | "here";
+
+// Google: Text Search (Enterprise) aylık 1.000 istek ücretsiz → 900'de duruyoruz.
+// HERE: Discover aylık 5.000 istek ücretsiz → 4.500'de duruyoruz.
+const LIMITS: Record<Source, { monthly: number; daily: number; name: string }> = {
+  google: {
+    name: "Google",
+    monthly: Number(process.env.MONTHLY_LIMIT || 900),
+    daily: Number(process.env.DAILY_LIMIT || 60),
+  },
+  here: {
+    name: "HERE",
+    monthly: Number(process.env.HERE_MONTHLY_LIMIT || 4500),
+    daily: Number(process.env.HERE_DAILY_LIMIT || 300),
+  },
+};
 
 export class LimitReachedError extends Error {}
 
-/** Google faturası günü/ayı Pasifik saatine göre sayar. */
+/** Google faturası günü/ayı Pasifik saatine göre sayar (HERE için de aynı gün kullanılır). */
 export function pacificDay(date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Los_Angeles",
@@ -19,34 +31,46 @@ export function pacificDay(date = new Date()): string {
   }).format(date);
 }
 
-export async function usageStats(): Promise<UsageStats> {
+async function counts(source: Source): Promise<{ today: number; month: number }> {
   const db = await getDb();
   const today = pacificDay();
   const [row] = await db.query<{ today: number; month: number }>(
     `SELECT
-       COALESCE(SUM(count) FILTER (WHERE day = $1), 0)::int AS today,
+       COALESCE(SUM(count) FILTER (WHERE day = $2), 0)::int AS today,
        COALESCE(SUM(count), 0)::int AS month
-     FROM usage WHERE day LIKE $2`,
-    [today, `${today.slice(0, 7)}%`],
+     FROM api_usage WHERE source = $1 AND day LIKE $3`,
+    [source, today, `${today.slice(0, 7)}%`],
   );
-  return { today: row.today, month: row.month, dailyLimit: DAILY_LIMIT, monthlyLimit: MONTHLY_LIMIT };
+  return row;
 }
 
-/** Google'a istek atmadan hemen önce çağrılır; sınır doluysa hata fırlatır. */
-export async function reserveRequest(): Promise<void> {
-  const s = await usageStats();
-  if (s.month >= MONTHLY_LIMIT) {
+export async function usageStats(): Promise<UsageStats> {
+  const [g, h] = await Promise.all([counts("google"), counts("here")]);
+  return {
+    today: g.today,
+    month: g.month,
+    dailyLimit: LIMITS.google.daily,
+    monthlyLimit: LIMITS.google.monthly,
+    here: process.env.HERE_API_KEY?.trim() ? { today: h.today, month: h.month, monthlyLimit: LIMITS.here.monthly } : null,
+  };
+}
+
+/** API'ye istek atmadan hemen önce çağrılır; sınır doluysa hata fırlatır. */
+export async function reserveRequest(source: Source = "google"): Promise<void> {
+  const { name, monthly, daily } = LIMITS[source];
+  const s = await counts(source);
+  if (s.month >= monthly) {
     throw new LimitReachedError(
-      `Bu ayın güvenli sınırına ulaşıldı (${s.month}/${MONTHLY_LIMIT}). Ücret çıkmaması için yeni ay başına kadar tarama yapılamaz.`,
+      `${name}: bu ayın güvenli sınırına ulaşıldı (${s.month}/${monthly}). Ücret çıkmaması için yeni ay başına kadar bekleniyor.`,
     );
   }
-  if (s.today >= DAILY_LIMIT) {
-    throw new LimitReachedError(`Bugünün tarama sınırı doldu (${s.today}/${DAILY_LIMIT}). Yarın devam edebilirsin.`);
+  if (s.today >= daily) {
+    throw new LimitReachedError(`${name}: bugünün sınırı doldu (${s.today}/${daily}). Yarın devam edebilirsin.`);
   }
   const db = await getDb();
   await db.query(
-    `INSERT INTO usage (day, count) VALUES ($1, 1)
-     ON CONFLICT (day) DO UPDATE SET count = usage.count + 1`,
-    [pacificDay()],
+    `INSERT INTO api_usage (source, day, count) VALUES ($1, $2, 1)
+     ON CONFLICT (source, day) DO UPDATE SET count = api_usage.count + 1`,
+    [source, pacificDay()],
   );
 }

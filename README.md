@@ -33,10 +33,12 @@ tests/              Vitest testleri
 | Değişken | Açıklama |
 |---|---|
 | `GOOGLE_PLACES_API_KEY` | Google Places API (New) anahtarı |
+| `HERE_API_KEY` | İsteğe bağlı. HERE Discover anahtarı; varsa her taramanın ilk sayfasında HERE de sorgulanır (mağaza/servisler elenir) |
 | `APP_PASSWORD` | Giriş şifresi. Sunucuda zorunlu, yoksa uygulama açılmaz |
 | `DATABASE_URL` | Neon PostgreSQL adresi. Boşsa yerelde `.data/` klasöründe PGlite kullanılır |
 | `SESSION_SECRET` | İsteğe bağlı. Boşsa şifreden türetilir |
-| `MONTHLY_LIMIT` / `DAILY_LIMIT` | İsteğe bağlı istek sınırları (varsayılan 900 / 60) |
+| `MONTHLY_LIMIT` / `DAILY_LIMIT` | İsteğe bağlı Google istek sınırları (varsayılan 900 / 60) |
+| `HERE_MONTHLY_LIMIT` / `HERE_DAILY_LIMIT` | İsteğe bağlı HERE istek sınırları (varsayılan 4500 / 300; ücretsiz kota aylık 5.000) |
 
 ## Yerelde çalıştırma
 ```bash
@@ -49,5 +51,9 @@ http://localhost:3000 adresini aç. Testler: `pnpm test` · Tip kontrolü: `pnpm
 ## Netlify'a yükleme
 1. Netlify'da **Add new project → Import an existing project → GitHub** ile bu depoyu seç.
    Derleme ayarları `netlify.toml` dosyasından otomatik gelir.
-2. **Environment variables** bölümüne `GOOGLE_PLACES_API_KEY`, `APP_PASSWORD`, `DATABASE_URL` ekle.
+2. **Environment variables** bölümüne `GOOGLE_PLACES_API_KEY`, `APP_PASSWORD`, `DATABASE_URL` (ve istersen `HERE_API_KEY`) ekle.
 3. Deploy et. Tablolar ve başlangıç verisi ilk açılışta otomatik oluşturulur.
+
+## Tekrar tarama koruması
+
+Aynı sorguyla, aynı alanı (ya da onu kapsayan daha büyük bir alanı) son 30 gün içinde taradıysan uygulama istek harcamadan sorar; onaylarsan yine tarar.

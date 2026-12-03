@@ -39,6 +39,8 @@ export interface UsageStats {
   month: number;
   dailyLimit: number;
   monthlyLimit: number;
+  /** HERE anahtarı tanımlı değilse null */
+  here?: { today: number; month: number; monthlyLimit: number } | null;
 }
 
 export interface ScanResult {
@@ -48,4 +50,10 @@ export interface ScanResult {
   known: number;
   nextPageToken: string | null;
   usage: UsageStats;
+  /** Yalnızca ilk sayfada; HERE kapalıysa yok */
+  here?: { found: number; new: number; dropped: number } | { error: string };
+  /** Google hata verdi ama HERE sonuçları kaydedildi */
+  warning?: string;
+  /** Bu alan bu sorguyla yakın zamanda tarandı; istek atılmadı */
+  cached?: { scannedAt: string; days: number };
 }

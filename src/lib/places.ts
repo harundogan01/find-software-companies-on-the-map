@@ -55,7 +55,7 @@ export async function searchPage(query: string, bbox: number[], pageToken?: stri
   };
   if (pageToken) body.pageToken = pageToken;
 
-  await reserveRequest(); // sınır doluysa burada durur, Google'a istek gitmez
+  await reserveRequest("google"); // sınır doluysa burada durur, Google'a istek gitmez
 
   const res = await fetch(SEARCH_URL, {
     method: "POST",

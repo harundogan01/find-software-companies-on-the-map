@@ -1,4 +1,4 @@
-/** Şirket kayıtları: listeleme, durum değiştirme ve Google sonuçlarını birleştirme. */
+/** Şirket kayıtları: listeleme, durum değiştirme ve Google/HERE sonuçlarını birleştirme. */
 import { getDb } from "./db";
 import { domainOf, sameCompany } from "./matching";
 import type { Place } from "./places";
@@ -56,6 +56,7 @@ interface Incoming {
   phone: string | null;
   maps_url: string | null;
   category: string | null;
+  source: string;
 }
 
 function toIncoming(p: Place): Incoming {
@@ -70,6 +71,7 @@ function toIncoming(p: Place): Incoming {
     phone: p.nationalPhoneNumber ?? null,
     maps_url: p.googleMapsUri ?? null,
     category: p.primaryTypeDisplayName?.text ?? null,
+    source: p.id.startsWith("here:") ? "here" : "google",
   };
 }
 
@@ -120,9 +122,11 @@ export async function upsertPlaces(places: Place[]): Promise<{ found: number; ne
     const col = <K extends keyof Incoming>(k: K) => updates.map((u) => u.item[k]);
     await db.query(
       `UPDATE companies c SET
-         place_id = COALESCE(c.place_id, u.place_id),
-         lat = CASE WHEN c.place_id IS NULL THEN u.lat ELSE c.lat END,
-         lon = CASE WHEN c.place_id IS NULL THEN u.lon ELSE c.lon END,
+         -- HERE kimliği, aynı şirketin Google kimliği gelince onunla değiştirilir
+         place_id = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%')
+                         THEN u.place_id ELSE c.place_id END,
+         lat = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%') THEN u.lat ELSE c.lat END,
+         lon = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%') THEN u.lon ELSE c.lon END,
          address = COALESCE(c.address, u.address),
          website = COALESCE(c.website, u.website),
          domain = COALESCE(c.domain, u.domain),
@@ -149,16 +153,16 @@ export async function upsertPlaces(places: Place[]): Promise<{ found: number; ne
     const rows = await db.query<{ id: number }>(
       `INSERT INTO companies (place_id, name, lat, lon, address, website, domain, phone, maps_url, category,
                               source, status, career_status, career_info)
-       SELECT pid, n, la, lo, a, w, d, ph, m, cat, 'google', 'new',
+       SELECT pid, n, la, lo, a, w, d, ph, m, cat, src, 'new',
               CASE WHEN w IS NULL THEN 'nosite' ELSE 'unknown' END,
               CASE WHEN w IS NULL THEN 'Web sitesi yok' END
-       FROM unnest($1::text[], $2::text[], $3::float8[], $4::float8[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[])
-         AS t(pid, n, la, lo, a, w, d, ph, m, cat)
+       FROM unnest($1::text[], $2::text[], $3::float8[], $4::float8[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[])
+         AS t(pid, n, la, lo, a, w, d, ph, m, cat, src)
        ON CONFLICT (place_id) DO NOTHING
        RETURNING id`,
       [
         col("place_id"), col("name"), col("lat"), col("lon"), col("address"),
-        col("website"), col("domain"), col("phone"), col("maps_url"), col("category"),
+        col("website"), col("domain"), col("phone"), col("maps_url"), col("category"), col("source"),
       ],
     );
     newIds = rows.map((r) => r.id);
@@ -171,4 +175,27 @@ export async function logScan(query: string, bbox: number[], found: number, crea
   await db.query(`INSERT INTO scans (query, bbox, found, new) VALUES ($1, $2, $3, $4)`, [
     query, bbox.map((x) => x.toFixed(5)).join(","), found, created,
   ]);
+}
+
+/**
+ * Aynı sorguyla, bu alanı kapsayan bir tarama son `days` gün içinde yapıldıysa onu döner.
+ * Böylece aynı bölge için tekrar Google/HERE isteği harcanmaz.
+ */
+export async function recentScan(query: string, bbox: number[], days = 30): Promise<{ scannedAt: string } | null> {
+  const db = await getDb();
+  const rows = await db.query<{ bbox: string; created_at: string | Date }>(
+    `SELECT bbox, created_at FROM scans
+     WHERE lower(query) = lower($1) AND created_at > now() - ($2::int * interval '1 day')
+     ORDER BY created_at DESC LIMIT 200`,
+    [query.trim(), days],
+  );
+  const [s, w, n, e] = bbox;
+  const eps = 0.0005; // ~50 m: harita küçük kaydırıldıysa yine aynı alan say
+  for (const r of rows) {
+    const [ps, pw, pn, pe] = r.bbox.split(",").map(Number);
+    if (ps - eps <= s && pw - eps <= w && pn + eps >= n && pe + eps >= e) {
+      return { scannedAt: new Date(r.created_at).toISOString() };
+    }
+  }
+  return null;
 }

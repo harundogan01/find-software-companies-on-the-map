@@ -65,6 +65,15 @@ const SCHEMA = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY)`,
+  `CREATE TABLE IF NOT EXISTS api_usage (
+    source TEXT NOT NULL,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (source, day)
+  )`,
+  // Eski tek kaynaklı sayaçtaki Google sayılarını bir kez taşı
+  `INSERT INTO api_usage (source, day, count) SELECT 'google', day, count FROM usage ON CONFLICT DO NOTHING`,
+  `CREATE INDEX IF NOT EXISTS scans_query_idx ON scans (lower(query), created_at)`,
 ];
 
 interface SeedRow {

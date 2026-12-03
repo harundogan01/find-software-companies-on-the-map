@@ -270,17 +270,35 @@ export default function App() {
     let created = 0;
     let requests = 0;
     let warning: string | null = null;
+    let here: ScanResult["here"];
+    let force = false;
     try {
       for (let i = 0; i < pages; i++) {
         setScanning(`Taranıyor… (${i + 1}/${pages})`);
         let r: ScanResult;
         try {
-          r = await api<ScanResult>("/api/scan", { method: "POST", body: { query: q, bbox, pageToken: token } });
+          r = await api<ScanResult>("/api/scan", { method: "POST", body: { query: q, bbox, pageToken: token, force } });
         } catch (err) {
           if (!requests) throw err;
           warning = err instanceof Error ? err.message : String(err);
           break;
         }
+        if (r.cached) {
+          setUsage(r.usage);
+          const when = r.cached.days === 0 ? "bugün" : `${r.cached.days} gün önce`;
+          if (
+            !window.confirm(
+              `Bu alan "${q}" ile ${when} zaten tarandı; sonuçlar listede.\nYine de tekrar taransın mı? (istek harcar)`,
+            )
+          ) {
+            return;
+          }
+          force = true;
+          i--;
+          continue;
+        }
+        if (r.here) here = r.here;
+        if (r.warning) warning = r.warning;
         requests += r.requests;
         found += r.found;
         created += r.new;
@@ -290,7 +308,18 @@ export default function App() {
       }
       showToast(
         <>
-          {found} şirket bulundu: <b>{created} yeni</b>, {found - created} zaten biliniyordu ({requests} istek).
+          Google: {found} şirket, <b>{created} yeni</b>, {found - created} zaten biliniyordu ({requests} istek).
+          {here &&
+            ("error" in here ? (
+              <>
+                <br />⚠️ HERE: {here.error}
+              </>
+            ) : (
+              <>
+                <br />HERE: {here.found} şirket, <b>{here.new} yeni</b>
+                {here.dropped ? ` (${here.dropped} mağaza/servis elendi)` : ""}
+              </>
+            ))}
           {warning ? (
             <>
               <br />⚠️ {warning}
@@ -359,12 +388,15 @@ export default function App() {
         </div>
         <div
           className={`usage${usage && usage.month >= usage.monthlyLimit * 0.8 ? " warn" : ""}`}
-          title="Google'a yapılan istekler. Aylık 1.000 ücretsiz; uygulama 900'de durur."
+          title="Google'a yapılan istekler (aylık 1.000 ücretsiz; uygulama 900'de durur). HERE: aylık 5.000 ücretsiz; 4.500'de durur."
         >
           {usage ? (
             <>
               Bu ay {usage.month}/{usage.monthlyLimit}
-              <span className="long"> istek · bugün {usage.today}</span>
+              <span className="long">
+                {" "}istek · bugün {usage.today}
+                {usage.here ? ` · HERE ${usage.here.month}/${usage.here.monthlyLimit}` : ""}
+              </span>
             </>
           ) : (
             "…"
