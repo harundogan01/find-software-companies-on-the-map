@@ -41,7 +41,11 @@ export interface UsageStats {
   monthlyLimit: number;
   /** HERE anahtarı tanımlı değilse null */
   here?: { today: number; month: number; monthlyLimit: number } | null;
+  /** TomTom'un sınırı günlük; anahtar yoksa null */
+  tomtom?: { today: number; dailyLimit: number; month: number } | null;
 }
+
+export type SourceResult = { found: number; new: number; dropped: number } | { error: string };
 
 export interface ScanResult {
   requests: number;
@@ -51,8 +55,9 @@ export interface ScanResult {
   nextPageToken: string | null;
   usage: UsageStats;
   /** Yalnızca ilk sayfada; HERE kapalıysa yok */
-  here?: { found: number; new: number; dropped: number } | { error: string };
-  /** Google hata verdi ama HERE sonuçları kaydedildi */
+  here?: SourceResult;
+  tomtom?: SourceResult;
+  /** Google hata verdi ama diğer kaynakların sonuçları kaydedildi */
   warning?: string;
   /** Bu alan bu sorguyla yakın zamanda tarandı; istek atılmadı */
   cached?: { scannedAt: string; days: number };

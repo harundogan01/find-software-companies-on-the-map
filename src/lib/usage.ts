@@ -1,11 +1,12 @@
-/** Google ve HERE isteklerini sayar; aylık ücretsiz kotayı aşmayı engeller. */
+/** Google, HERE ve TomTom isteklerini sayar; aylık ücretsiz kotayı aşmayı engeller. */
 import { getDb } from "./db";
 import type { UsageStats } from "./types";
 
-export type Source = "google" | "here";
+export type Source = "google" | "here" | "tomtom";
 
 // Google: Text Search (Enterprise) aylık 1.000 istek ücretsiz → 900'de duruyoruz.
 // HERE: Discover aylık 5.000 istek ücretsiz → 4.500'de duruyoruz.
+// TomTom: günde 2.500 istek ücretsiz → 2.000'de duruyoruz.
 const LIMITS: Record<Source, { monthly: number; daily: number; name: string }> = {
   google: {
     name: "Google",
@@ -16,6 +17,11 @@ const LIMITS: Record<Source, { monthly: number; daily: number; name: string }> =
     name: "HERE",
     monthly: Number(process.env.HERE_MONTHLY_LIMIT || 4500),
     daily: Number(process.env.HERE_DAILY_LIMIT || 300),
+  },
+  tomtom: {
+    name: "TomTom",
+    monthly: Number(process.env.TOMTOM_MONTHLY_LIMIT || 50000),
+    daily: Number(process.env.TOMTOM_DAILY_LIMIT || 2000),
   },
 };
 
@@ -45,13 +51,16 @@ async function counts(source: Source): Promise<{ today: number; month: number }>
 }
 
 export async function usageStats(): Promise<UsageStats> {
-  const [g, h] = await Promise.all([counts("google"), counts("here")]);
+  const [g, h, t] = await Promise.all([counts("google"), counts("here"), counts("tomtom")]);
   return {
     today: g.today,
     month: g.month,
     dailyLimit: LIMITS.google.daily,
     monthlyLimit: LIMITS.google.monthly,
     here: process.env.HERE_API_KEY?.trim() ? { today: h.today, month: h.month, monthlyLimit: LIMITS.here.monthly } : null,
+    tomtom: process.env.TOMTOM_API_KEY?.trim()
+      ? { today: t.today, dailyLimit: LIMITS.tomtom.daily, month: t.month }
+      : null,
   };
 }
 

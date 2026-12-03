@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { Company, ScanResult, Status, UsageStats } from "@/lib/types";
+import type { Company, ScanResult, SourceResult, Status, UsageStats } from "@/lib/types";
 import {
   CAREER, FILTERS, QUERIES, REGIONS, STATUS_LABEL, inBox, storageGet, storageSet, type Box, type FilterKey,
 } from "@/lib/ui";
@@ -270,7 +270,7 @@ export default function App() {
     let created = 0;
     let requests = 0;
     let warning: string | null = null;
-    let here: ScanResult["here"];
+    const extra: { name: string; r: SourceResult }[] = [];
     let force = false;
     try {
       for (let i = 0; i < pages; i++) {
@@ -297,7 +297,8 @@ export default function App() {
           i--;
           continue;
         }
-        if (r.here) here = r.here;
+        if (r.tomtom) extra.push({ name: "TomTom", r: r.tomtom });
+        if (r.here) extra.push({ name: "HERE", r: r.here });
         if (r.warning) warning = r.warning;
         requests += r.requests;
         found += r.found;
@@ -309,17 +310,19 @@ export default function App() {
       showToast(
         <>
           Google: {found} şirket, <b>{created} yeni</b>, {found - created} zaten biliniyordu ({requests} istek).
-          {here &&
-            ("error" in here ? (
-              <>
-                <br />⚠️ HERE: {here.error}
-              </>
+          {extra.map(({ name, r: x }) =>
+            "error" in x ? (
+              <span key={name}>
+                <br />⚠️ {name}: {x.error}
+              </span>
             ) : (
-              <>
-                <br />HERE: {here.found} şirket, <b>{here.new} yeni</b>
-                {here.dropped ? ` (${here.dropped} mağaza/servis elendi)` : ""}
-              </>
-            ))}
+              <span key={name}>
+                <br />
+                {name}: {x.found} şirket, <b>{x.new} yeni</b>
+                {x.dropped ? ` (${x.dropped} mağaza/okul vb. elendi)` : ""}
+              </span>
+            ),
+          )}
           {warning ? (
             <>
               <br />⚠️ {warning}
@@ -388,7 +391,7 @@ export default function App() {
         </div>
         <div
           className={`usage${usage && usage.month >= usage.monthlyLimit * 0.8 ? " warn" : ""}`}
-          title="Google'a yapılan istekler (aylık 1.000 ücretsiz; uygulama 900'de durur). HERE: aylık 5.000 ücretsiz; 4.500'de durur."
+          title="Google'a yapılan istekler (aylık 1.000 ücretsiz; uygulama 900'de durur). HERE: aylık 5.000 ücretsiz; 4.500'de durur. TomTom: günlük 2.500 ücretsiz; 2.000'de durur."
         >
           {usage ? (
             <>
@@ -396,6 +399,7 @@ export default function App() {
               <span className="long">
                 {" "}istek · bugün {usage.today}
                 {usage.here ? ` · HERE ${usage.here.month}/${usage.here.monthlyLimit}` : ""}
+                {usage.tomtom ? ` · TomTom bugün ${usage.tomtom.today}/${usage.tomtom.dailyLimit}` : ""}
               </span>
             </>
           ) : (

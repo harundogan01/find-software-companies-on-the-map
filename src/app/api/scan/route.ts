@@ -3,22 +3,27 @@ import { requireAuth } from "@/lib/auth";
 import { logScan, recentScan, upsertPlaces } from "@/lib/companies";
 import { HereError, hereEnabled, hereSearch } from "@/lib/here";
 import { jsonError } from "@/lib/http";
-import { PlacesError, searchPage } from "@/lib/places";
+import { PlacesError, searchPage, type Place } from "@/lib/places";
+import { TomTomError, tomtomEnabled, tomtomSearch } from "@/lib/tomtom";
 import type { ScanResult } from "@/lib/types";
 import { LimitReachedError, usageStats } from "@/lib/usage";
 
 const CACHE_DAYS = 30;
 
 function message(err: unknown): string {
-  if (err instanceof LimitReachedError || err instanceof PlacesError || err instanceof HereError) return err.message;
+  if (err instanceof LimitReachedError || err instanceof PlacesError || err instanceof HereError || err instanceof TomTomError) {
+    return err.message;
+  }
   if (err instanceof Error && err.name === "TimeoutError") return "Zamanında cevap gelmedi, tekrar dene.";
   throw err;
 }
 
+type Extra = { key: "tomtom" | "here"; run: () => Promise<{ places: Place[]; dropped: number }> };
+
 /**
  * Tek sayfa (en fazla 20 Google sonucu = 1 istek) tarar. Sonraki sayfa için arayüz
  * nextPageToken ile tekrar çağırır; böylece her çağrı fonksiyon süre sınırına sığar.
- * İlk sayfada HERE de aynı anda sorgulanır (1 istek, en fazla 100 sonuç).
+ * İlk sayfada TomTom ve HERE de aynı anda sorgulanır.
  */
 export async function POST(req: NextRequest) {
   const denied = requireAuth(req);
@@ -45,13 +50,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const useHere = firstPage && hereEnabled();
-  const [g, h] = await Promise.allSettled([
-    searchPage(query, bbox, pageToken),
-    useHere ? hereSearch(query, bbox) : Promise.resolve(null),
-  ]);
+  // Sıra önemli: önce kaydedilen kaynağın kimliği/bilgisi esas alınır (Google > TomTom > HERE).
+  const extras: Extra[] = [];
+  if (firstPage && tomtomEnabled()) extras.push({ key: "tomtom", run: () => tomtomSearch(query, bbox) });
+  if (firstPage && hereEnabled()) extras.push({ key: "here", run: () => hereSearch(query, bbox) });
 
-  if (g.status === "rejected" && (!useHere || h.status === "rejected")) {
+  const [g, ...rest] = await Promise.allSettled([searchPage(query, bbox, pageToken), ...extras.map((x) => x.run())]);
+
+  if (g.status === "rejected" && rest.every((r) => r.status === "rejected")) {
     const err = g.reason;
     if (err instanceof LimitReachedError) return jsonError(err.message, 429);
     if (err instanceof PlacesError) return jsonError(err.message, 502);
@@ -67,18 +73,18 @@ export async function POST(req: NextRequest) {
     result.nextPageToken = g.value.nextPageToken ?? null;
     await logScan(query, bbox, found, newIds.length);
   } else {
+    // Tarama kaydı tutulmaz: alan sonra Google ile yine taranabilsin
     result.warning = message(g.reason);
   }
 
-  if (useHere) {
-    if (h.status === "fulfilled" && h.value) {
-      // HERE sonrası kaydedildiği için Google'la aynı olanlar "yeni" sayılmaz
-      const { found, newIds } = await upsertPlaces(h.value.places);
-      result.here = { found, new: newIds.length, dropped: h.value.dropped };
-      result.requests += 1;
-      // Google başarısızsa tarama kaydı tutulmaz: alan sonra Google ile yine taranabilsin
-    } else if (h.status === "rejected") {
-      result.here = { error: message(h.reason) };
+  for (const [i, x] of extras.entries()) {
+    const r = rest[i];
+    if (r.status === "fulfilled") {
+      // Google'la (ya da önceki kaynakla) aynı olanlar "yeni" sayılmaz
+      const { found, newIds } = await upsertPlaces(r.value.places);
+      result[x.key] = { found, new: newIds.length, dropped: r.value.dropped };
+    } else {
+      result[x.key] = { error: message(r.reason) };
     }
   }
 

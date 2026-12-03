@@ -1,4 +1,4 @@
-/** Şirket kayıtları: listeleme, durum değiştirme ve Google/HERE sonuçlarını birleştirme. */
+/** Şirket kayıtları: listeleme, durum değiştirme ve Google/HERE/TomTom sonuçlarını birleştirme. */
 import { getDb } from "./db";
 import { domainOf, sameCompany } from "./matching";
 import type { Place } from "./places";
@@ -71,7 +71,7 @@ function toIncoming(p: Place): Incoming {
     phone: p.nationalPhoneNumber ?? null,
     maps_url: p.googleMapsUri ?? null,
     category: p.primaryTypeDisplayName?.text ?? null,
-    source: p.id.startsWith("here:") ? "here" : "google",
+    source: /^(here|tomtom):/.test(p.id) ? p.id.slice(0, p.id.indexOf(":")) : "google",
   };
 }
 
@@ -122,11 +122,11 @@ export async function upsertPlaces(places: Place[]): Promise<{ found: number; ne
     const col = <K extends keyof Incoming>(k: K) => updates.map((u) => u.item[k]);
     await db.query(
       `UPDATE companies c SET
-         -- HERE kimliği, aynı şirketin Google kimliği gelince onunla değiştirilir
-         place_id = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%')
+         -- HERE/TomTom kimliği, aynı şirketin Google kimliği gelince onunla değiştirilir
+         place_id = CASE WHEN c.place_id IS NULL OR (c.place_id ~ '^(here|tomtom):' AND u.place_id !~ '^(here|tomtom):')
                          THEN u.place_id ELSE c.place_id END,
-         lat = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%') THEN u.lat ELSE c.lat END,
-         lon = CASE WHEN c.place_id IS NULL OR (c.place_id LIKE 'here:%' AND u.place_id NOT LIKE 'here:%') THEN u.lon ELSE c.lon END,
+         lat = CASE WHEN c.place_id IS NULL OR (c.place_id ~ '^(here|tomtom):' AND u.place_id !~ '^(here|tomtom):') THEN u.lat ELSE c.lat END,
+         lon = CASE WHEN c.place_id IS NULL OR (c.place_id ~ '^(here|tomtom):' AND u.place_id !~ '^(here|tomtom):') THEN u.lon ELSE c.lon END,
          address = COALESCE(c.address, u.address),
          website = COALESCE(c.website, u.website),
          domain = COALESCE(c.domain, u.domain),

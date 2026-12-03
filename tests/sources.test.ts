@@ -92,3 +92,52 @@ describe("HERE sorgusu", () => {
     expect(hereQuery("şirket")).toBe("şirket");
   });
 });
+
+describe("TomTom sonuçları", () => {
+  it("yazılım kategorisini tutar, genel şirketi yalnızca adı uygunsa tutar, mağazayı eler", async () => {
+    const { isSoftwareLike } = await import("@/lib/tomtom");
+    const poi = (name: string, id: number) => ({ poi: { name, categorySet: [{ id }] } });
+    expect(isSoftwareLike(poi("Univera", 9352005))).toBe(true);
+    expect(isSoftwareLike(poi("70Milyon Bilişim", 9352))).toBe(true);
+    expect(isSoftwareLike(poi("Arte Gıda", 9352))).toBe(false);
+    expect(isSoftwareLike(poi("Smarttek Bilişim", 9361013))).toBe(false);
+    expect(isSoftwareLike(poi("Depar Akademi Bilişim", 7372))).toBe(false);
+  });
+
+  it("Google biçimine çevirir, şemasız adrese http ekler", async () => {
+    const { toPlace } = await import("@/lib/tomtom");
+    const p = toPlace({
+      type: "POI",
+      id: "abc",
+      poi: { name: "Naature Bilişim", url: "www.naature.net", phone: "+90 216", categorySet: [{ id: 9352005 }] },
+      address: { freeformAddress: "Kozyatağı, İstanbul" },
+      position: { lat: 40.97, lon: 29.09 },
+    });
+    expect(p).toMatchObject({
+      id: "tomtom:abc",
+      websiteUri: "http://www.naature.net",
+      primaryTypeDisplayName: { text: "Yazılım şirketi" },
+      location: { latitude: 40.97, longitude: 29.09 },
+    });
+  });
+});
+
+describe("TomTom birleştirme (PGlite)", () => {
+  beforeEach(() => {
+    process.env.PGLITE_DIR = "memory://";
+    delete process.env.DATABASE_URL;
+    resetDbForTests();
+  });
+
+  it("TomTom kaydı sonra Google'dan gelince Google kimliğini alır; HERE ikinci kayıt açmaz", async () => {
+    const { toPlace: tt } = await import("@/lib/tomtom");
+    await upsertPlaces([tt({ type: "POI", id: "t1", poi: { name: "Coden Bilişim", categorySet: [{ id: 9352005 }] }, position: { lat: 40.98, lon: 29.08 } })]);
+    const h = await upsertPlaces([toPlace({ id: "here:x", title: "Coden Bilişim", position: { lat: 40.9802, lng: 29.0801 } })]);
+    expect(h.newIds.length).toBe(0);
+    await upsertPlaces([{ id: "g-coden", displayName: { text: "Coden Bilişim" }, location: { latitude: 40.9801, longitude: 29.08 } }]);
+    const rows = (await listCompanies()).filter((c) => c.name === "Coden Bilişim");
+    expect(rows.length).toBe(1);
+    expect(rows[0].place_id).toBe("g-coden");
+    expect(rows[0].source).toBe("tomtom");
+  });
+});

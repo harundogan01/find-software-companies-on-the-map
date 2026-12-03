@@ -55,6 +55,17 @@ function CompanyCard({ company: c, focused, visited, checking, onAction, onVisit
             🌐 Site ↗
           </a>
         )}
+        {!site && (
+          <a
+            className="go"
+            href={`https://www.google.com/search?q=${encodeURIComponent(`${c.name} İstanbul`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Web sitesini bulmak için Google'da ara"
+          >
+            🔎 Google'da ara
+          </a>
+        )}
         <a href={maps} target="_blank" rel="noopener noreferrer" title="Google Haritalar'da aç">
           📍
         </a>
