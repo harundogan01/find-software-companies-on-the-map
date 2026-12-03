@@ -223,6 +223,19 @@ export default function App() {
         setFocusId(c.id);
       } else if (action === "check") {
         enqueueChecks([c.id]);
+      } else if (action === "site") {
+        const input = window.prompt(
+          `${c.name} web sitesi (ör. firma.com.tr).\nKaydedince kariyer sayfası otomatik kontrol edilir:`,
+          "",
+        );
+        if (!input?.trim()) return;
+        api<Company>(`/api/companies/${c.id}`, { method: "PATCH", body: { website: input } })
+          .then((row) => {
+            replaceCompany(row);
+            enqueueChecks([row.id]);
+            showToast(`${row.name}: site kaydedildi ve "Yeni" listesine taşındı; kariyer sayfası kontrol ediliyor.`);
+          })
+          .catch(handleError);
       } else if (action === "note") {
         const note = window.prompt(`${c.name} için not:`, c.note ?? "");
         if (note === null) return;
@@ -231,7 +244,7 @@ export default function App() {
         setStatus(c, action);
       }
     },
-    [enqueueChecks, replaceCompany, setStatus, handleError],
+    [enqueueChecks, replaceCompany, setStatus, handleError, showToast],
   );
 
   const onSelect = useCallback((id: number) => {

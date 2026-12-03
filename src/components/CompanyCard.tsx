@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { Company, Status } from "@/lib/types";
 import { CAREER, STATUS_LABEL, markerColor, safeUrl } from "@/lib/ui";
 
-export type CardAction = Status | "check" | "note" | "locate";
+export type CardAction = Status | "check" | "note" | "locate" | "site";
 
 interface Props {
   company: Company;
@@ -66,6 +66,7 @@ function CompanyCard({ company: c, focused, visited, checking, onAction, onVisit
             🔎 Google'da ara
           </a>
         )}
+        {!site && btn("site", "➕ Site ekle")}
         <a href={maps} target="_blank" rel="noopener noreferrer" title="Google Haritalar'da aç">
           📍
         </a>

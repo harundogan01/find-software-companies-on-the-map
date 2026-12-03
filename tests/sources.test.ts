@@ -141,3 +141,31 @@ describe("TomTom birleştirme (PGlite)", () => {
     expect(rows[0].source).toBe("tomtom");
   });
 });
+
+describe("elle site ekleme (PGlite)", () => {
+  beforeEach(() => {
+    process.env.PGLITE_DIR = "memory://";
+    delete process.env.DATABASE_URL;
+    resetDbForTests();
+  });
+
+  it("adresi düzeltir, geçersizi reddeder", async () => {
+    const { normalizeWebsite } = await import("@/lib/companies");
+    expect(normalizeWebsite("paycore.com")).toBe("https://paycore.com/");
+    expect(normalizeWebsite(" http://www.mobven.com/tr ")).toBe("http://www.mobven.com/tr");
+    expect(normalizeWebsite("javascript:alert(1)")).toBeNull();
+    expect(normalizeWebsite("paycore")).toBeNull();
+    expect(normalizeWebsite("a b.com")).toBeNull();
+  });
+
+  it("site eklenince kariyer durumu sıfırlanır ve alan adı yazılır", async () => {
+    const { updateCompany } = await import("@/lib/companies");
+    const { newIds } = await upsertPlaces([{ id: "tomtom:p", displayName: { text: "Paycore" }, location: { latitude: 41.11, longitude: 29.02 } }]);
+    const before = (await listCompanies()).find((c) => c.id === newIds[0])!;
+    expect(before.career_status).toBe("nosite");
+    const row = await updateCompany(newIds[0], { website: "https://paycore.com/" });
+    expect(row).toMatchObject({ website: "https://paycore.com/", domain: "paycore.com", career_status: "unknown", career_info: null });
+    const noteOnly = await updateCompany(newIds[0], { note: "bak" });
+    expect(noteOnly).toMatchObject({ website: "https://paycore.com/", career_status: "unknown", note: "bak" });
+  });
+});

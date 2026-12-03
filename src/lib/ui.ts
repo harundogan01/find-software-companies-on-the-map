@@ -24,12 +24,14 @@ export const QUERIES = [
   "e-ticaret yazılım",
 ];
 
-export type FilterKey = "new" | "jobs" | "page" | "applied" | "reviewed" | "hidden" | "all";
+export type FilterKey = "new" | "nosite" | "jobs" | "page" | "applied" | "reviewed" | "hidden" | "all";
 
 export const FILTERS: { key: FilterKey; label: string; test: (c: Company) => boolean }[] = [
-  { key: "new", label: "Yeni", test: (c) => c.status === "new" },
+  // Sitesiz şirketler kariyer kontrolü yapılamadığı için ayrı filtrede
+  { key: "new", label: "Yeni", test: (c) => c.status === "new" && !!c.website },
   { key: "jobs", label: "🟢 İlan var", test: (c) => c.status === "new" && c.career_status === "jobs" },
   { key: "page", label: "🟡 Kariyer sayfası", test: (c) => c.status === "new" && c.career_status === "page" },
+  { key: "nosite", label: "🔎 Sitesiz", test: (c) => c.status === "new" && !c.website },
   { key: "applied", label: "✅ Başvurdum", test: (c) => c.status === "applied" },
   { key: "reviewed", label: "👀 İncelendi", test: (c) => c.status === "reviewed" },
   { key: "hidden", label: "🙈 Gizlenen", test: (c) => c.status === "hidden" },

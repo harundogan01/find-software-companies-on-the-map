@@ -15,15 +15,38 @@ export async function getCompany(id: number): Promise<Company | null> {
   return row ?? null;
 }
 
-export async function updateCompany(id: number, patch: { status?: Status; note?: string }): Promise<Company | null> {
+/** Elle girilen adresi düzeltir: şema yoksa https:// ekler; geçersizse null. */
+export function normalizeWebsite(input: string): string | null {
+  const text = input.trim();
+  if (!text || text.length > 300 || /\s/.test(text)) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCompany(
+  id: number,
+  patch: { status?: Status; note?: string; website?: string },
+): Promise<Company | null> {
   const db = await getDb();
+  // Site değişirse kariyer sonucu sıfırlanır; arayüz yeniden kontrol eder.
   const [row] = await db.query<Company>(
     `UPDATE companies
      SET status = COALESCE($2, status),
          note = CASE WHEN $3::boolean THEN $4 ELSE note END,
+         website = COALESCE($5, website),
+         domain = CASE WHEN $5::text IS NULL THEN domain ELSE $6 END,
+         career_status = CASE WHEN $5::text IS NULL THEN career_status ELSE 'unknown' END,
+         career_url = CASE WHEN $5::text IS NULL THEN career_url END,
+         career_info = CASE WHEN $5::text IS NULL THEN career_info END,
+         career_checked_at = CASE WHEN $5::text IS NULL THEN career_checked_at END,
          updated_at = now()
      WHERE id = $1 RETURNING *`,
-    [id, patch.status ?? null, patch.note !== undefined, patch.note ?? null],
+    [id, patch.status ?? null, patch.note !== undefined, patch.note ?? null, patch.website ?? null, domainOf(patch.website)],
   );
   return row ?? null;
 }
