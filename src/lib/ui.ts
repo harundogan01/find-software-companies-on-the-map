@@ -3,16 +3,27 @@ import type { CareerStatus, Company, Status } from "./types";
 
 /** Hazır bölgeler: [güney, batı, kuzey, doğu] */
 export const REGIONS: [string, [number, number, number, number]][] = [
-  ["Maslak", [41.1, 29.005, 41.122, 29.04]],
-  ["Levent / 4.Levent", [41.066, 28.995, 41.095, 29.025]],
-  ["Mecidiyeköy / Şişli", [41.054, 28.982, 41.073, 29.005]],
-  ["Kağıthane", [41.068, 28.955, 41.095, 28.995]],
+  // Avrupa yakası
+  ["Karaköy / Galata", [41.018, 28.965, 41.032, 28.985]],
+  ["Nişantaşı / Şişli", [41.042, 28.978, 41.058, 28.998]],
+  ["Mecidiyeköy", [41.058, 28.982, 41.073, 29.005]],
   ["Beşiktaş / Zincirlikuyu", [41.04, 28.995, 41.068, 29.02]],
+  ["Levent / 4.Levent", [41.066, 28.995, 41.095, 29.025]],
+  ["Kağıthane", [41.068, 28.955, 41.095, 28.995]],
+  ["Maslak", [41.1, 29.005, 41.122, 29.04]],
+  ["Yıldız Teknopark (Davutpaşa)", [41.018, 28.88, 41.032, 28.9]],
+  // Anadolu yakası
+  ["Üsküdar", [41.01, 29.0, 41.04, 29.06]],
   ["Kadıköy / Kozyatağı", [40.955, 29.02, 41.015, 29.11]],
   ["Ataşehir", [40.975, 29.09, 41.0, 29.135]],
   ["Ümraniye", [41.005, 29.09, 41.04, 29.14]],
-  ["Yıldız Teknopark (Davutpaşa)", [41.018, 28.88, 41.032, 28.9]],
+  ["Kartal / Maltepe", [40.88, 29.1, 40.94, 29.2]],
+  ["Pendik / Kurtköy", [40.87, 29.22, 40.935, 29.32]],
   ["Teknopark İstanbul (Pendik)", [40.903, 29.3, 40.925, 29.33]],
+  ["Tuzla", [40.81, 29.27, 40.88, 29.4]],
+  // Kocaeli
+  ["Çayırova / Gebze", [40.79, 29.36, 40.84, 29.45]],
+  ["GOSB / TÜBİTAK MAM / Bilişim Vadisi", [40.765, 29.43, 40.8, 29.53]],
 ];
 
 export const QUERIES = [
